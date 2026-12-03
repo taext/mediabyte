@@ -211,9 +211,19 @@ class Testomm(unittest.TestCase):
     def test_mixtape_player(self):
         test_mix_object = lib.Convert.omm('y.drRQVI58c-E.1m18s.Koreans_on_Metoo.interview.asia.2m..y.drRQVI58c-E.1m18s.Koreans_on_Metoo.interview.asia.2m')
         obj_jule = test_mix_object.iframe()
-        test_jule = '<p>\nmediabyte.Mixtape <strong>o.e994f78f2cf</strong> Koreans <strong>o.aa13e150023</strong> Koreans <strong>o.aa13e150023</strong> </p>  <iframe width="360" height="216" title="Koreans on Metoo" src="https://www.youtube.com/embed/drRQVI58c-E?start=78&end=120&rel=0&autoplay=0&enablejsapi=1" frameborder=0 allowfullscreen></iframe> <iframe width="360" height="216" title="Koreans on Metoo" src="https://www.youtube.com/embed/drRQVI58c-E?start=78&end=120&rel=0&autoplay=0&enablejsapi=1" frameborder=0 allowfullscreen></iframe> <!DOCTYPE html>\n                                <html lang="en">\n                                <head>\n                                <meta charset="utf-8">\n                                <meta name="viewport" content="width=device-width, initial-scale=1">\n                                <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">\n                                <script src="https://ajax.googleapis.com/ajax/libs'
-
-        self.assertEqual(obj_jule[:1000], test_jule[:1000])
+        self.assertTrue(obj_jule.startswith('<!DOCTYPE html>'))
+        self.assertIn('<strong>o.e994f78f2cf</strong>', obj_jule)
+        self.assertEqual(obj_jule.count('<iframe '), 2)
+        self.assertIn('<section hidden><iframe id="sample1"', obj_jule)
+        self.assertIn(
+            'start=78&amp;end=120&amp;rel=0&amp;autoplay=0&amp;enablejsapi=1',
+            obj_jule,
+        )
+        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', obj_jule)
+        self.assertLess(
+            obj_jule.index('function onYouTubeIframeAPIReady()'),
+            obj_jule.index('src="https://www.youtube.com/iframe_api"'),
+        )
 
 
 ## IFRAME METHODS

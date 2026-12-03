@@ -6,8 +6,11 @@ from . import bit
 from . import omm_file_parser, sh
 from . import lib
 import string
-import time
-import os
+import webbrowser
+from html import escape
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Event, Thread
+from time import monotonic
 import sh as orig_sh
 
 
@@ -279,79 +282,126 @@ class Mixtape():
     def iframe(self, width=360, titles=False, mediabytehash=True, mixtape_oneliner=False):
         """Returns javascript player HTML."""
 
-        iframe_collection_str = ""
-        for item in self:
-            new_url = item.url[:-1] + "0" + "&enablejsapi=1"
-            if item.title:
-                title = item.title
-            else:
-                title = ""
-            new_str = '<iframe width="' + str(width) + '" height="' + str(int(width * 0.6)) + '" title="' + title + '" src="' + new_url + '" frameborder=0 allowfullscreen></iframe>'
-            if titles:
-                new_str = '<h3>' + repr(item) + '</h3> <br>' + new_str
-            iframe_collection_str += new_str + " "
-    
-
-        javascript_by_jonas = """<!DOCTYPE html>
-                                <html lang="en">
-                                <head>
-                                <meta charset="utf-8">
-                                <meta name="viewport" content="width=device-width, initial-scale=1">
-                                <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-                                <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.0/jquery.min.js"></script>
-                                <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-                                <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-                                <title> {{ mediabyte.title }}</title>
-                                </head>
-                                <body>
-
-                                <script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady() { window.yotasamples = {}; let i = 0;  for (let ifrm of document.getElementsByTagName("iframe")) {       ifrm.id = "sample" + i;      ifrm.yotaidx = i;      window.yotasamples[i] = new YT.Player(ifrm.id, {events: {"onStateChange": playerStateChange}});        i++;  }}  function playerStateChange(event) {    console.log(event.data);    switch(event.data) {        case 0:            let myidx = event.target.getIframe().yotaidx;            event.target.getIframe().classList.remove("current");if (window.yotasamples[myidx+1]) { window.yotasamples[myidx+1].getIframe().classList.add("current");window.yotasamples[myidx+1].playVideo();} else{window.yotasamples[0].getIframe().classList.add("current")}                        break    }  }document.querySelector("iframe").classList.add("current");</script><input type=button style="position:fixed;bottom:0;left:0" value="Toggle View" onclick="document.documentElement.classList.toggle(this.dataset.targetclass);" data-targetclass=julekalenderview><style>html:not(.julekalenderview) iframe:not(.current) {display:none} </style>
-
-                                </body>
-                                </html>
-
-                                """
-
-        javascript_by_jonas = javascript_by_jonas.replace("{{ mediabyte.title }}", "mediabyte.Mixtape Player")
-
-        iframe_collection_str += javascript_by_jonas
-
-        def one_liner(self):
-        
-            html_str = '<p>\n' + self.__repr__().split("\n")[0].split(" ")[0] + " "
-            html_str += '<strong>' + self.__repr__().split("\n")[0].split(" ")[-1] + '</strong> '
-
-
-            for item in self:
-                 title = item.__repr__().split(" ")[0] 
-                 mediabytehash = item.__repr__().split(" ")[-1]
-                 temp_html_str = title + " " + "<strong>" + mediabytehash + "</strong> "
-                 html_str += temp_html_str
-            html_str += "</p>"
-
-            return html_str
-
+        content = []
         if mediabytehash:
-            html_oneliner = one_liner(self)
+            labels = []
+            for item in [self, *self]:
+                label = repr(item).splitlines()[0].split()
+                labels.append(f'{escape(label[0])} <strong>{escape(label[-1])}</strong>')
+            content.append('<p>' + ' '.join(labels) + '</p>')
             if mixtape_oneliner:
-                iframe_collection_str = html_oneliner + " \n " + self.omm_oneline() + " <br> " + iframe_collection_str    
-            else:
-                iframe_collection_str = html_oneliner + "  " + iframe_collection_str
+                content.append(escape(self.omm_oneline()) + '<br>')
 
+        clips = []
+        for index, item in enumerate(self):
+            src = escape(item.url.replace('autoplay=1', 'autoplay=0') + '&enablejsapi=1')
+            title = escape(item.title or 'YouTube video')
+            heading = f'<h3>{escape(repr(item))}</h3>' if titles else ''
+            hidden = ' hidden' if index else ''
+            clips.append(
+                f'<section{hidden}>{heading}'
+                f'<iframe id="sample{index}" width="{width}" height="{int(width * 0.6)}" '
+                f'title="{title}" src="{src}" allow="autoplay; fullscreen" '
+                'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'
+                '</section>'
+            )
 
-        
+        if clips:
+            content.append('<div id="mixtape-clips">' + '\n'.join(clips) + '</div>')
+            content.append("""<button type="button" id="toggle-view">Toggle View</button>
+<script>
+const clips = Array.from(document.querySelectorAll('#mixtape-clips > section'));
+let current = 0;
+let showAll = false;
 
+function updateView() {
+    clips.forEach((clip, index) => {
+        clip.hidden = !showAll && index !== current;
+    });
+}
 
-        return(iframe_collection_str)
+document.getElementById('toggle-view').addEventListener('click', () => {
+    showAll = !showAll;
+    updateView();
+});
 
-    
+function onYouTubeIframeAPIReady() {
+    const players = clips.map((clip, index) => new YT.Player(clip.querySelector('iframe'), {
+        events: {
+            onStateChange(event) {
+                if (event.data === YT.PlayerState.PLAYING) {
+                    current = index;
+                    updateView();
+                } else if (event.data === YT.PlayerState.ENDED && index === current) {
+                    current = (index + 1) % clips.length;
+                    if (current !== 0) players[current].playVideo();
+                    updateView();
+                }
+            }
+        }
+    }));
+}
+</script>
+<script async src="https://www.youtube.com/iframe_api"></script>""")
+
+        body = '\n'.join(content)
+        return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mediabyte Mixtape Player</title>
+</head>
+<body>
+{body}
+</body>
+</html>"""
+
     def browser_player(self, width=600):
-        """Open Mixtape player in browser"""
+        """Open the Mixtape over local HTTP so YouTube receives a referrer."""
 
-        self.write_player_html('mediabyte_temp.htm', width=width)
-        sh.ell('xdg-open','mediabyte_temp.htm')
-        time.sleep(5)
-        os.remove('mediabyte_temp.htm')
+        page = self.iframe(width=width).encode('utf-8')
+
+        class PlayerHandler(BaseHTTPRequestHandler):
+            timeout = 5
+
+            def do_GET(handler):
+                if handler.path != '/player':
+                    handler.send_error(404)
+                    return
+                handler.send_response(200)
+                handler.send_header('Content-Type', 'text/html; charset=utf-8')
+                handler.send_header('Content-Length', str(len(page)))
+                handler.end_headers()
+                handler.wfile.write(page)
+                finished.set()
+
+            def log_message(handler, format, *args):
+                pass
+
+        finished = Event()
+        server = HTTPServer(('127.0.0.1', 0), PlayerHandler)
+        server.timeout = 1
+        player_url = f'http://127.0.0.1:{server.server_port}/player'
+
+        def serve_player():
+            with server:
+                deadline = monotonic() + 30
+                while not finished.is_set() and monotonic() < deadline:
+                    server.handle_request()
+
+        try:
+            Thread(target=serve_player).start()
+        except BaseException:
+            server.server_close()
+            raise
+
+        try:
+            if not webbrowser.open(player_url):
+                raise RuntimeError('Could not open the Mixtape player in a browser')
+        except BaseException:
+            finished.set()
+            raise
 
 
     def omm(self):
@@ -377,9 +427,10 @@ class Mixtape():
 
 
     def write_player_html(self, filename, width=360):
+        """Export the player page for serving over HTTP or HTTPS."""
 
         html = self.iframe(width=width)
-        with open(filename,'w') as f:
+        with open(filename, 'w', encoding='utf-8') as f:
             f.write(html)
             f.write("\n\n")
         
