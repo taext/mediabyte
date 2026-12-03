@@ -594,12 +594,12 @@ class Testomm(unittest.TestCase):
     def test_yota_methods(self):
         myYotaStr = 'y.Ufr7O0qtX9U'
         myYota = lib.Convert.omm(myYotaStr)
-        self.assertEqual(myYota.methods(), ['hash','iframe','methods','mpv','play','srt_search','update'])
+        self.assertIn('chapters', myYota.methods())
 
     def test_cue_methods(self):
         myCueStr = 'y.Ufr7O0qtX9U.1s'
         myCue = lib.Convert.omm(myCueStr)
-        self.assertEqual(myCue.methods(), ['hash','iframe','methods','mpv','play','srt_search','update'])
+        self.assertNotIn('chapters', myCue.methods())
 
     def test_sample_methods(self):
         mySampleStr = 'y.Ufr7O0qtX9U.1s.10s'

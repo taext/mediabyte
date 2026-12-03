@@ -1,6 +1,8 @@
 import re
 import copy
 import hashlib
+import json
+import subprocess
 from . import bno, yno, ono
 from . import bit
 from . import omm_file_parser, player, subtitles
@@ -43,7 +45,7 @@ def iframe(self, width=360, pause=False, title=False, center=True, show_mediabyt
 def build_html(self):
 
     if self.title:
-        title = self.title
+        title = escape(self.title)
     else:
         my_type = lib.Convert._determine_type(self.omm)
         title = "My" + my_type
@@ -1159,7 +1161,7 @@ class Cue():
         """Show methods and parameters."""
 
         result = []
-        for item in dir(Yota):
+        for item in dir(Cue):
             if item.startswith('__'):
                 pass
             else:
@@ -1172,6 +1174,36 @@ class Cue():
 class Yota():
 
     srt_search = _srt_search
+
+    def chapters(self):
+        """Return a Mixtape of YouTube chapters, or None if there are no chapters."""
+        command = [
+            "yt-dlp", "--ignore-config", "--no-playlist", "--skip-download",
+            "--socket-timeout", "10", "--dump-json", "--",
+            f"https://www.youtube.com/watch?v={self.youtube_hash}",
+        ]
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)
+        except FileNotFoundError as error:
+            raise RuntimeError("Install yt-dlp and make sure it is on PATH") from error
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("YouTube chapter lookup timed out") from error
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(error.stderr.strip() or "YouTube chapter lookup failed") from error
+
+        chapters = json.loads(result.stdout).get("chapters")
+        if not chapters:
+            return None
+
+        return Mixtape(*(
+            Sample(
+                self.youtube_hash,
+                chapter["start_time"],
+                chapter["end_time"],
+                chapter.get("title"),
+            )
+            for chapter in chapters
+        ))
 
     def __init__(self, yt_hash, tags=[], title=None, bits=[]):
 
