@@ -1,36 +1,25 @@
-#!/home/dd/anaconda3/bin/python
-#      srt_cli.py v0.2 February 26th 2019
-# - get links to keyword occurrences in YouTube 
-#   video from the auto-generated subtitles
-# - demonstration of interacting with
-#   the yota module in practice
+"""Search YouTube subtitles and print the matching clip URLs."""
 
-from yota import yNo
-import sys
+import argparse
 
-## SETUP ## 
-# ARGUMENT HANDLING
-try: # check for mandatory youtube URL argument
-    youtube_url_from_arg = sys.argv[1]
-except:
-    exit('Error: no youtube URL argument found')
-try: # check for mandatory search term argument
-    search_term_from_arg = sys.argv[2]
-except:
-    exit('Error: no search term argument found')
-try: # check if optional clip length argument was passed
-    clip_length_from_arg = int(sys.argv[3])
-except:
-    # or default to clip length 10 seconds
-    clip_length_from_arg = 10
+from .lib import Convert
 
-## MAIN ##
-# CREATE YOTA OBJECT
-myYota = yNo(youtube_url_from_arg)
-# SEARCH SUBTITLES .SRT
-srt_search_results = myYota.srt_search(search_term_from_arg, clip_length=clip_length_from_arg)
 
-## OUTPUT ##
-# PRINT RESULT
-for item in srt_search_results:
-    print(item.url)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("youtube_url")
+    parser.add_argument("keyword")
+    parser.add_argument("clip_length", type=int, nargs="?", default=10)
+    parser.add_argument("--language", default="en")
+    parser.add_argument("--subtitle-file")
+    args = parser.parse_args()
+    video = Convert.omm(args.youtube_url, remember=False)
+    for clip in video.srt_search(
+        args.keyword, clip_length=args.clip_length,
+        language=args.language, subtitle_file=args.subtitle_file,
+    ):
+        print(clip.url)
+
+
+if __name__ == "__main__":
+    main()

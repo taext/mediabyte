@@ -3,7 +3,7 @@ import copy
 import hashlib
 from . import bno, yno, ono
 from . import bit
-from . import omm_file_parser, sh
+from . import omm_file_parser, player, subtitles
 from . import lib
 import string
 import webbrowser
@@ -11,7 +11,6 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event, Thread
 from time import monotonic
-import sh as orig_sh
 
 
 
@@ -83,6 +82,32 @@ def build_bits(bits):
         bits_list.append(bit_object)
     return bits_list
 
+def _srt_search(self, keyword, sample_length=7, min_interval=10, mixtape=True,
+                *, language="en", subtitle_file=None, clip_length=None):
+    """Search subtitle text using a regex and return clips or timestamped URLs."""
+    if clip_length is not None:
+        sample_length = clip_length
+    if sample_length < 0 or min_interval < 0:
+        raise ValueError("Subtitle search durations must be non-negative")
+    if not keyword.strip():
+        raise ValueError("Enter a subtitle search term")
+
+    starts = list(subtitles.matching_times(
+        self.youtube_hash, keyword, min_interval, language, subtitle_file
+    ))
+    if not mixtape:
+        return [f"https://youtu.be/{self.youtube_hash}?t={start}" for start in starts]
+
+    clips = []
+    for index, start in enumerate(starts, 1):
+        title = f"Keyword {index}"
+        if sample_length:
+            clips.append(Sample(self.youtube_hash, start, start + sample_length, title))
+        else:
+            clips.append(Cue(self.youtube_hash, title=title, time_start=f"{start}s"))
+    return Mixtape(*clips)
+
+
 class Mixtape():
     """Takes Sample object, returns single item Mixtape.
     Also produced from Sample object addition: sample_obj + sample_obj."""
@@ -95,6 +120,18 @@ class Mixtape():
 
         self.content = content_list
         self.find = {sample.first_name : sample for sample in self.content}
+
+    def srt_search(self, keyword, min_interval=10, sample_length=7, *, language="en"):
+        """Search each distinct YouTube video in this mixtape."""
+        clips = []
+        seen = set()
+        for item in self.content:
+            if not isinstance(item, (Yota, Cue, Sample)) or item.youtube_hash in seen:
+                continue
+            seen.add(item.youtube_hash)
+            result = item.srt_search(keyword, sample_length, min_interval, language=language)
+            clips.extend(result.content)
+        return Mixtape(*clips)
 
     def __matmul__(self, search_term):
 
@@ -435,43 +472,20 @@ function onYouTubeIframeAPIReady() {
             f.write("\n\n")
         
 
-    def vlc(self):
+    def mpv(self, full_screen=False):
+        """Play a YouTube mixtape in one MPV playlist."""
+        if any(not isinstance(item, (Yota, Cue, Sample)) for item in self.content):
+            raise ValueError("MPV mixtape playback requires YouTube entries")
+        return player.play(
+            (player.youtube_entry(item) for item in self.content),
+            full_screen=full_screen,
+            youtube=True,
+        )
 
-        def check_mixtape_for_only_yota(mixtape):
-
-            for item in mixtape:
-                if not isinstance(item, Yota):
-                    return False
-            return True
-
-        # check Mixtape only contains Yota objects
-        if check_mixtape_for_only_yota(self):
-            url_list = []
-            for item in self:
-                basic_url = 'https://youtube.com/watch?v=' + item.omm[2:13]
-                url_list.append(basic_url)
-            sh.ell('vlc', *url_list)
-        else:
-            raise ValueError('only supported for Yota-only Mixtapes')
-
-        vlc_pid = orig_sh.pidof("vlc").strip()
-        if vlc_pid:
-            def vlc_quitter():
-                """Returns an iterator to quit active VLC processes from newest onward"""
-                for item in vlc_pid.split(" "):
-                    sh.ell("kill", item)
-                    yield (f"killed VLC pid: {item}")
-            turn_off_vlc = vlc_quitter()
-            return turn_off_vlc
-
-
-    def vlc_chapter_iter(self):
-        def vlc_iter():
-            for item in self:
-                vlc_quiter = item.vlc()
-                yield vlc_quiter
-        chapter_iter = vlc_iter()
-        return chapter_iter
+    def mpv_chapter_iter(self):
+        """Launch each chapter in MPV as the iterator advances."""
+        for item in self:
+            yield item.mpv()
 
 
     def write_omm(self, filename):
@@ -515,6 +529,8 @@ class Sample():
     """Takes YouTube URL, time tuple (start in secs, end in secs) title (optional), tags (optional),
     returns yota Sample object."""
 
+    srt_search = _srt_search
+
     def __init__(self, url, time_start=None, time_end=None, title=None, tags=[], bits=[]):
 
             youtube_hash_match = re.search(r'[0-9a-zA-Z_\-]{11}', url)   # extract 11-character youtube hash
@@ -524,7 +540,7 @@ class Sample():
             self.middle_name  =  self.youtube_hash[3:7]
             self.last_name = self.youtube_hash[7:]
 
-            if time_start: self.time_start = time_start
+            if time_start is not None: self.time_start = time_start
             if time_end: self.time_end = time_end
             if title:
                 title2 = title.replace("_"," ")
@@ -780,6 +796,8 @@ class Sample():
     def youtube_time_format(self, seconds):
         """Takes time in seconds, returns YouTube format time code."""
 
+        if seconds == 0:
+            return "0s"
         hours = int(seconds / 3600)
         seconds = seconds - (hours * 3600)
         minutes = int(seconds / 60)
@@ -836,19 +854,7 @@ class Sample():
         return(res_str)      
 
 
-    def vlc(self, full_screen=False):
-
-        lib.Convert.vlc_open(self, full_screen=full_screen)
-
-        vlc_pid = orig_sh.pidof("vlc").strip()
-        if vlc_pid:
-            def vlc_quitter():
-                """Returns an iterator to quit active VLC processes from newest onward"""
-                for item in vlc_pid.split(" "):
-                    sh.ell("kill", item)
-                    yield (f"killed VLC pid: {item}")
-            turn_off_vlc = vlc_quitter()
-            return turn_off_vlc
+    mpv = player.play_youtube
 
 
     def pad(self, shift_value):
@@ -880,6 +886,8 @@ class Sample():
         
 
 class Cue():
+
+    srt_search = _srt_search
 
     def __init__(self, yt_hash, title=None, time_start=0, tags=[], bits=[]):
 
@@ -974,19 +982,7 @@ class Cue():
         lib.Convert._browser_open(self.url)
 
 
-    def vlc(self, full_screen=False):
-
-        lib.Convert.vlc_open(self, full_screen=full_screen)
-
-        vlc_pid = orig_sh.pidof("vlc").strip()
-        if vlc_pid:
-            def vlc_quitter():
-                """Returns an iterator to quit active VLC processes from newest onward"""
-                for item in vlc_pid.split(" "):
-                    sh.ell("kill", item)
-                    yield (f"killed VLC pid: {item}")
-            turn_off_vlc = vlc_quitter()
-            return turn_off_vlc
+    mpv = player.play_youtube
 
 
 
@@ -1056,6 +1052,8 @@ class Cue():
     def youtube_time_format(self, seconds):
         """Takes time in seconds, returns YouTube format time code."""
 
+        if seconds == 0:
+            return "0s"
         hours = int(seconds / 3600)
         seconds = seconds - (hours * 3600)
         minutes = int(seconds / 60)
@@ -1163,6 +1161,8 @@ class Cue():
 
 class Yota():
 
+    srt_search = _srt_search
+
     def __init__(self, yt_hash, tags=[], title=None, bits=[]):
 
         self.youtube_hash = yt_hash
@@ -1255,20 +1255,7 @@ class Yota():
         lib.Convert._browser_open(self.url)
 
 
-    def vlc(self, full_screen=False):
-        """Play Yota in VLC Player."""
-
-        lib.Convert.vlc_open(self, full_screen=full_screen)
-
-        vlc_pid = orig_sh.pidof("vlc").strip()
-        if vlc_pid:
-            def vlc_quitter():
-                """Returns an iterator to quit active VLC processes from newest onward"""
-                for item in vlc_pid.split(" "):
-                    sh.ell("kill", item)
-                    yield (f"killed VLC pid: {item}")
-            turn_off_vlc = vlc_quitter()
-            return turn_off_vlc
+    mpv = player.play_youtube
 
 
     def methods(self):

@@ -8,7 +8,7 @@ import hashlib
 import string
 from . import cnf
 from . import yota
-from . import sh
+from . import player, sh
 
 
 
@@ -137,11 +137,9 @@ class Link():
 
         subprocess.Popen(['google-chrome', self.link])
 
-    def vlc(self):
-        """Play Link in VLC Player."""
-
-        subprocess_str = 'vlc ' + self.link
-        subprocess.Popen([subprocess_str], shell=True)
+    def mpv(self, full_screen=False):
+        """Play this media in MPV."""
+        return player.play([(self.link, None, None)], full_screen=full_screen)
 
     def methods(self):
         """Show methods and parameters."""
@@ -337,29 +335,11 @@ class Mp3():
 
         subprocess.Popen(['google-chrome', self.link])
 
-    def vlc(self):
-        """Play Mp3 in VLC Player."""
-
-        if self.time_start and self.time_end:
-            parsed_link = self.link
-            start_time_str = '--start-time=' + \
-                str(self.time_start) + ' ' + \
-                '--stop-time=' + str(self.time_end)
-            subprocess_str = 'vlc ' + parsed_link + ' ' + start_time_str
-
-            p = subprocess.Popen([subprocess_str], shell=True)
-
-        elif self.time_start:
-            parsed_link = self.link
-            start_time_str = '--start-time=' + str(self.time_start)
-            subprocess_str = 'vlc ' + parsed_link + ' ' + start_time_str
-
-            p = subprocess.Popen([subprocess_str], shell=True)
-
-        else:
-            subprocess_str = 'vlc ' + parsed_link
-
-            p = subprocess.Popen([subprocess_str], shell=True)
+    def mpv(self, full_screen=False):
+        """Play this media in MPV."""
+        return player.play(
+            [(self.link, self.time_start, self.time_end)], full_screen=full_screen
+        )
 
     def methods(self):
         """Show methods and parameters."""
@@ -567,12 +547,12 @@ class Stream:
         
         return self.omm
 
-    def vlc(self):
-        if self.time_start:
-            time_str = '--start-time=' + str(self.time_start)
-            sh.ell('vlc', self.url, time_str)
-        else:
-            sh.ell('vlc', self.url)
+    def mpv(self, full_screen=False):
+        """Play this media in MPV."""
+        return player.play(
+            [(self.url, self.time_start, getattr(self, "time_end", None))],
+            full_screen=full_screen,
+        )
 
     def download_m3u8(self):
         """Download .m3u8 in the browser"""

@@ -14,7 +14,7 @@
 
 [**Mediabyte Hash Referencing**](https://github.com/taext/mediabyte/blob/master/user_guide/Demo:%20Mediabyte%20Hash%20Referencing.ipynb) - Using the system-wide o.hash for general referencing
 
-[**One-line YouTube search to VLC playback**](https://github.com/taext/mediabyte/blob/master/user_guide/Demo:%20One-line%20YouTube%20search%20to%20VLC%20playback.ipynb) - Succinct common use-case
+[**One-line YouTube search to MPV playback**](https://github.com/taext/mediabyte/blob/master/user_guide/Demo:%20One-line%20YouTube%20search%20to%20MPV%20playback.ipynb) - Succinct common use-case
 
 [**Online .omm support**](https://github.com/taext/mediabyte/blob/master/user_guide/Demo:%20Online%20.omm%20support.ipynb) - How to load an online .omm Mixtape
 

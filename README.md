@@ -81,7 +81,7 @@ Check out the mediabyte [documentation](https://github.com/taext/mediabyte/blob/
 2. a **bit** can have title and tags (just like the yota objects)
 3. a **bit** can be a yota tag `y.youtubehash.b.bitlyhash` or stand alone
 2. a **bit.Mp3** - a **bit.Link** with the tag `mp3` - is a bitly MP3 link (MP3 support)
-3. a **bit.Mp3** has 0-2 time codes, yota-style handling and VLC playback
+3. a **bit.Mp3** has 0-2 time codes, yota-style handling and MPV playback
 4. a **Mixtape** of **bit.Mp3** (e.g. podcast clips) can be saved to local harddisk as
     - individual **Sample** MP3 files or
     - one combined **Mixtape** MP3 file
@@ -143,14 +143,14 @@ Local history search with regex and save filter option.
 
 Currently the output options are: 
 
-- basic continuous HTML/JavaScript [player](https://v1d.dk/yno/mix22.htm), HTML [Wall-of-TV](https://v1d.dk/yno/mix22_iframe.htm), HTML [links](https://v1d.dk/yno/mix22_html.htm), VLC playback* and open in tabs for **Mixtape**
+- basic continuous HTML/JavaScript [player](https://v1d.dk/yno/mix22.htm), HTML [Wall-of-TV](https://v1d.dk/yno/mix22_iframe.htm), HTML [links](https://v1d.dk/yno/mix22_html.htm), MPV playback and open in tabs for **Mixtape**
 
-- VLC playback, HTML Iframe and open in tab for **Sample**, **Cue**
+- MPV playback, HTML Iframe and open in tab for **Sample**, **Cue**
   and **Yota**
 
-- VLC playback and open in tab for **bit.Link**
+- MPV playback and open in tab for **bit.Link**
 
-- VLC playback for **bit.Mp3**
+- MPV playback for **bit.Mp3**
 
 - **Mixtape** MP3 or **Sample** MP3s for **bit.Mp3** **Mixtape**
 
@@ -163,3 +163,5 @@ Currently the output options are:
 
 
                                         Updated Nov 4th 2019
+
+Use `.mpv()` for desktop playback with MPV on your PATH. YouTube playback also requires `yt-dlp`. The method returns the player process.

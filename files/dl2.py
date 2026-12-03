@@ -1,57 +1,46 @@
-import os, subprocess
-import glob
+"""Find local subtitles or fetch them from YouTube with yt-dlp."""
+
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
 from . import cnf
 
-# Platform-independent re-implementation of dl2.sh
 
-def dl_srt(youtube_url):
-    """Takes YouTube URL, downloads .srt subtitles to srt folder,
-    returns .srt filename."""
+def find_subtitles(video_id, language):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        raise ValueError("Invalid YouTube video ID")
+    if not re.fullmatch(r"[A-Za-z0-9-]+", language):
+        raise ValueError("Expected a single subtitle language code")
 
-    youtube_hash = youtube_url[-11:]
+    folders = [Path(cnf.srt_folder_path), Path(__file__).resolve().parents[1] / "srt"]
+    for folder in dict.fromkeys(folders):
+        for suffix in (f".{language}.srt", f".{language}.vtt"):
+            for path in sorted(folder.glob(f"*{video_id}{suffix}")):
+                if path.is_file() and (path.name.startswith(video_id + ".")
+                                       or path.name.endswith("-" + video_id + suffix)):
+                    return path
 
-    def vtt_files():
-        """Returns .vtt filenames in folder."""
-        files = os.listdir()
-        vtt_files = []
-        for file in files:
-            if str(file).endswith('vtt'):
-                vtt_files.append(str(file))
-        return vtt_files
-    
-    # build path to srt folder
-    
-    srt_path = cnf.srt_folder_path + cnf.os_sep + '*.srt'
+    cache = next((folder for folder in folders if folder.is_dir()), folders[0])
+    cache.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=cache) as temp:
+        output = Path(temp) / f"{video_id}.{language}.vtt"
+        command = [
+            "yt-dlp", "--ignore-config", "--no-playlist", "--skip-download",
+            "--write-subs", "--write-auto-subs", "--sub-langs", "^" + language + "$",
+            "--sub-format", "vtt", "-o", str(Path(temp) / "%(id)s.%(ext)s"),
+            "https://www.youtube.com/watch?v=" + video_id,
+        ]
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True, timeout=90)
+        except FileNotFoundError as error:
+            raise RuntimeError("Install yt-dlp or provide a local SRT/VTT file") from error
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(error.stderr.strip() or "Subtitle download failed") from error
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("Subtitle download timed out") from error
 
-    filenames = glob.glob(srt_path)
-
-    # check file cache first
-    for filename in filenames:
-        if youtube_hash in filename:
-            return filename
-
-    os.chdir(cnf.srt_folder_path)
-
-    if cnf.platform == 'linux':
-        shell_str = 'youtube-dl "' + youtube_url + '" --skip-download --write-auto-sub 1> /dev/null 2> /dev/null'
-    else:
-        shell_str = 'youtube-dl "' + youtube_url + '" --skip-download --write-auto-sub'
-    #print('shell_str:', shell_str)
-    subprocess.Popen([shell_str], shell=True).wait()
-    
-    vtt_files_after = vtt_files()
-    
-    if len(vtt_files_after) > 1:
-        ValueError('More than one .vtt files found after download, please remove any .vtt files in the folder ' + srt_path)
-    
-    elif len(vtt_files_after) == 1:    
-        vtt_filename = vtt_files_after[0]
-        filename_wo_end = vtt_filename[:-4]
-        srt_filename = filename_wo_end  + '.srt'
-        # rename the downloaded .vtt to .srt
-        os.rename(vtt_filename, srt_filename)
-
-        return srt_filename
-
-
-
+        if not output.is_file():
+            raise FileNotFoundError(f"No {language} subtitles found for {video_id}")
+        return output.replace(cache / output.name)

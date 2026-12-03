@@ -594,12 +594,12 @@ class Testomm(unittest.TestCase):
     def test_yota_methods(self):
         myYotaStr = 'y.Ufr7O0qtX9U'
         myYota = lib.Convert.omm(myYotaStr)
-        self.assertEqual(myYota.methods(), ['hash','iframe','methods','play','srt_search','update','vlc'])
+        self.assertEqual(myYota.methods(), ['hash','iframe','methods','mpv','play','srt_search','update'])
 
     def test_cue_methods(self):
         myCueStr = 'y.Ufr7O0qtX9U.1s'
         myCue = lib.Convert.omm(myCueStr)
-        self.assertEqual(myCue.methods(), ['hash','iframe','methods','play','srt_search','update','vlc'])
+        self.assertEqual(myCue.methods(), ['hash','iframe','methods','mpv','play','srt_search','update'])
 
     def test_sample_methods(self):
         mySampleStr = 'y.Ufr7O0qtX9U.1s.10s'
@@ -615,12 +615,12 @@ class Testomm(unittest.TestCase):
     def test_bit_methods(self):
         myBitStr = 'b.sn-704.MyBit'
         myBit = lib.Convert.omm(myBitStr)
-        self.assertEqual(myBit.methods(), ['hash','iframe', 'methods', 'play', 'update', 'vlc'])
+        self.assertEqual(myBit.methods(), ['hash','iframe', 'methods', 'mpv', 'play', 'update'])
 
     def test_bit_mp3_methods(self):
         myBitStr = 'b.sn-704.MyBit.mp3'
         myBit = lib.Convert.omm(myBitStr)
-        self.assertEqual(myBit.methods(), ['hash','iframe', 'methods', 'play', 'time', 'update', 'vlc'])
+        self.assertEqual(myBit.methods(), ['hash','iframe', 'methods', 'mpv', 'play', 'time', 'update'])
 
 
 

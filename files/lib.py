@@ -260,28 +260,6 @@ class Convert():
         return(answer)
 
 
-    def vlc_open(self, full_screen=False):
-            """Play Sample in VLC player (internal method)."""
-            
-            obj_type = Convert._determine_type(self.omm)
-
-            url = self.url
-            if obj_type == 'Sample':
-                start_time = '--start-time=' + str(self.time_start)
-                stop_time = '--stop-time=' + str(self.time_end)
-                if full_screen:
-                    sh.ell('vlc', url, start_time, stop_time, '--fullscreen')
-                else:                    
-                    sh.ell('vlc',url, start_time, stop_time)
-            
-            if obj_type == 'Cue':
-                start_time = '--start-time=' + str(self.time_start)
-                sh.ell('vlc',url, start_time)
-
-            if obj_type == 'Yota':
-                sh.ell('vlc',url)
-
-
     # def url_file_to_mixtape(filename):
     
     #     with open(filename) as f:
