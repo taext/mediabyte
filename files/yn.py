@@ -4,18 +4,20 @@ import re
 import subprocess
 
 
-def return_results(args, count=1):
+def return_results(args, count=None):
     """Search YouTube, with an optional result count at the end of the query."""
     query = args.strip()
-    count_suffix = re.search(r" (\d{1,2})$", query)
-    if count_suffix:
-        count = int(count_suffix.group(1))
-        query = query[:count_suffix.start()].rstrip()
+    if count is None:
+        count = 1
+        count_suffix = re.search(r" (\d{1,2})$", query)
+        if count_suffix:
+            count = int(count_suffix.group(1))
+            query = query[:count_suffix.start()].rstrip()
 
     if not query:
         raise ValueError("Enter a YouTube search term")
-    if not 1 <= count <= 20:
-        raise ValueError("YouTube search requires between 1 and 20 results")
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        raise ValueError("YouTube search count must be a positive integer")
 
     command = [
         "yt-dlp", "--ignore-config", "--flat-playlist", "--skip-download",

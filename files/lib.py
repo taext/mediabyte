@@ -298,11 +298,10 @@ class Convert():
         return mixtape
 
 
-    def search_to_mixtape(search_string, clip_length=0, time_end_str="", time_start_str=""):
-        """Takes yn format YouTube string, returns Mixtape of Yotas, 
-        optional clip_length argument returns Mixtape of Samples."""
-    
-        urls = yn.return_results(search_string)
+    def search_to_mixtape(search_string, clip_length=0, time_end_str="", time_start_str="", *, count=None):
+        """Search YouTube and build a Mixtape, with an optional result count."""
+
+        urls = yn.return_results(search_string, count=count)
         myMix = Convert.url_list_to_mixtape(urls)
 
         # for i, item in enumerate(myMix):
