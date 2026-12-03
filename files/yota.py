@@ -407,9 +407,14 @@ function onYouTubeIframeAPIReady() {
     def browser_player(self, width=600, *, wall=False, titles=False):
         """Open the Mixtape over local HTTP so YouTube receives a referrer."""
 
-        page = self.iframe(
+        html = self.iframe(
             width=width, titles=titles, mediabytehash=not wall, wall=wall
-        ).encode('utf-8')
+        )
+        self._open_player_html(html)
+
+    @staticmethod
+    def _open_player_html(html):
+        page = html.encode('utf-8')
 
         class PlayerHandler(BaseHTTPRequestHandler):
             timeout = 5
@@ -475,13 +480,20 @@ function onYouTubeIframeAPIReady() {
         return(result)
 
 
-    def write_player_html(self, filename, width=360):
-        """Export the player page for serving over HTTP or HTTPS."""
+    def write_player_html(self, filename, width=360, *, wall=False, titles=False,
+                          open_browser=True):
+        """Export the player and open it over local HTTP by default.
 
-        html = self.iframe(width=width)
+        Serve the exported file over HTTP or HTTPS for YouTube playback.
+        """
+
+        html = self.iframe(
+            width=width, titles=titles, mediabytehash=not wall, wall=wall
+        ) + "\n\n"
         with open(filename, 'w', encoding='utf-8') as f:
             f.write(html)
-            f.write("\n\n")
+        if open_browser:
+            self._open_player_html(html)
         
 
     def mpv(self, full_screen=False):

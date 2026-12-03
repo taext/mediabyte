@@ -350,7 +350,7 @@ class Convert():
 
         mix_obj = Convert._search_history_to_mixtape(search_string, clip_length, time_end_str=time_end_str)
 
-        mix_obj.write_player_html(filename)
+        mix_obj.write_player_html(filename, open_browser=False)
 
 
     def omm(omm_str, remember=True):
