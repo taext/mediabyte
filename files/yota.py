@@ -298,26 +298,16 @@ class Mixtape():
         display(HTML(self.html(title_str)))
 
 
-    def wall_of_tv(self, width=360, titles=False):
-        """Returns Wall-of-TV HTML."""
-
-        iframe_collection_str = ""
-        for item in self:
-            new_url = item.url[:-1] + "0"
-            if item.title:
-                title = item.title
-            else:
-                title = ""
-            new_str = '<iframe width="' + str(width) + '" height="' + str(int(width * 0.6)) + '" title="' + title + '" src="' + new_url + '" frameborder=0 allowfullscreen></iframe>'
-            if titles:
-                new_str = '<h3>' + repr(item) + '</h3> <br>' + new_str
-            iframe_collection_str += new_str + " "
-    
-        return(iframe_collection_str)
+    def wall_of_tv(self, width=360, titles=False, *, open_browser=False):
+        """Show the responsive player wall in HTML or open it over local HTTP."""
+        if open_browser:
+            return self.browser_player(width=width, wall=True, titles=titles)
+        return self.iframe(width=width, titles=titles, mediabytehash=False, wall=True)
 
 
-    def iframe(self, width=360, titles=False, mediabytehash=True, mixtape_oneliner=False):
-        """Returns javascript player HTML."""
+    def iframe(self, width=360, titles=False, mediabytehash=True, mixtape_oneliner=False,
+               *, wall=False):
+        """Return the continuous player as HTML, optionally starting in wall view."""
 
         content = []
         if mediabytehash:
@@ -334,7 +324,7 @@ class Mixtape():
             src = escape(item.url.replace('autoplay=1', 'autoplay=0') + '&enablejsapi=1')
             title = escape(item.title or 'YouTube video')
             heading = f'<h3>{escape(repr(item))}</h3>' if titles else ''
-            hidden = ' hidden' if index else ''
+            hidden = ' hidden' if index and not wall else ''
             clips.append(
                 f'<section{hidden}>{heading}'
                 f'<iframe id="sample{index}" width="{width}" height="{int(width * 0.6)}" '
@@ -344,14 +334,17 @@ class Mixtape():
             )
 
         if clips:
-            content.append('<div id="mixtape-clips">' + '\n'.join(clips) + '</div>')
+            wall_class = ' class="player-wall"' if wall else ''
+            content.append(f'<div id="mixtape-clips"{wall_class}>' + '\n'.join(clips) + '</div>')
             content.append("""<button type="button" id="toggle-view">Toggle View</button>
 <script>
 const clips = Array.from(document.querySelectorAll('#mixtape-clips > section'));
 let current = 0;
-let showAll = false;
+const container = document.getElementById('mixtape-clips');
+let showAll = container.classList.contains('player-wall');
 
 function updateView() {
+    container.classList.toggle('player-wall', showAll);
     clips.forEach((clip, index) => {
         clip.hidden = !showAll && index !== current;
     });
@@ -388,16 +381,33 @@ function onYouTubeIframeAPIReady() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mediabyte Mixtape Player</title>
+<style>
+#mixtape-clips.player-wall {{
+    display: grid;
+    gap: 8px;
+    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, {width}px), 1fr));
+}}
+#mixtape-clips.player-wall iframe {{
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
+}}
+</style>
 </head>
 <body>
 {body}
 </body>
 </html>"""
 
-    def browser_player(self, width=600):
+    def browser_player(self, width=600, *, wall=False, titles=False):
         """Open the Mixtape over local HTTP so YouTube receives a referrer."""
 
-        page = self.iframe(width=width).encode('utf-8')
+        page = self.iframe(
+            width=width, titles=titles, mediabytehash=not wall, wall=wall
+        ).encode('utf-8')
 
         class PlayerHandler(BaseHTTPRequestHandler):
             timeout = 5
