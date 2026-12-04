@@ -172,6 +172,17 @@ Call `.sponsorblock()` on a `Yota`, `Cue`, or `Sample` to get a `Mixtape` with r
 
 Use `video.chapters(sponsorblock=True)` to cut sponsor segments while keeping chapter titles and order. The remaining clips keep their chapter title, and fully covered chapters are omitted.
 
+### Playing OMM from the terminal
+
+From the repository root, pass a Yota, Cue, Sample, or Mixtape oneliner to MPV.
+
+```sh
+python -m files.mpv_cli 'y.Sx9zG7wa4FA.10s.20s..y.Sx9zG7wa4FA.30s'
+rg -I -- 'søgeord' oneliners.txt | head -n 1 | python -m files.mpv_cli
+```
+
+Use `--fullscreen` for fullscreen playback or `--sponsorblock` to skip reported sponsor segments.
+
 ### Editing OMM in Helix
 
 From the repository root, open a mixtape with the OMM syntax highlighting enabled.
