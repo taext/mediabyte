@@ -45,7 +45,7 @@ The mediabyte format is
 
 ![OMM syntax highlight example](https://v1d.dk/omm/omm_syntax_highlight.jpg)
 
-[link to](https://v1d.dk/omm/mixtape24.omm) the Mixtape file above (Mixtape links can be parsed by the system, copy the link and [try it](http://skillporn.tv/) yourself)
+[Download the example Mixtape](https://v1d.dk/omm/mixtape24.omm). The Python package can also parse Mixtape links.
 
 <br>
 
@@ -129,10 +129,6 @@ Convert manually saved YouTube .htm file to **Mixtape**.
 
 Convert YouTube Takeout watch history file to **Mixtape**.
 
-Online mediabyte and Mixtape link [player](http://skillporn.tv/).
-
-Online YouTube search to [player](http://skillporn.tv/search).
-
 Native `a.amazonhash` Amazon link support. (alpha)
 
 Stream .m3u8 link support `b.bitlyhash.m3u8`.
@@ -170,7 +166,7 @@ Use `.mpv(sponsorblock=True)` on a YouTube video, clip, or mixtape to skip spons
 
 Call `.sponsorblock()` on a `Yota`, `Cue`, or `Sample` to get a `Mixtape` with reported sponsor segments removed from the source interval. A cue starts at its timestamp and runs to the end of the video. A sample uses its start and end times. Sponsor cuts round outward to whole seconds for OMM compatibility and stay within the source interval. If no sponsor segments overlap, the mixtape contains the original item.
 
-Use `video.chapters(sponsorblock=True)` to cut sponsor segments while keeping chapter titles and order. The remaining clips keep their chapter title, and fully covered chapters are omitted.
+Use `video.chapters(sponsorblock=True)` to cut sponsor segments while keeping chapter titles and order. The remaining clips keep their chapter title, and fully covered chapters are omitted. For a video without chapters, the flag applies SponsorBlock to the whole video.
 
 ### Playing OMM from the terminal
 

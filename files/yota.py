@@ -143,7 +143,7 @@ def _sponsorblock(self):
     return Mixtape(*_without_sponsors(self, _sponsor_ranges(self.youtube_hash)))
 
 
-def _without_sponsors(source, ranges):
+def _without_sponsors(source, ranges, *, duration=None):
     source_start = getattr(source, "time_start", 0)
     source_end = getattr(source, "time_end", None)
     # Round outward after checking overlap because OMM uses whole seconds.
@@ -156,7 +156,8 @@ def _without_sponsors(source, ranges):
         return [source]
 
     if source_end is None:
-        duration = _youtube_metadata(source.youtube_hash, "duration").get("duration")
+        if duration is None:
+            duration = _youtube_metadata(source.youtube_hash, "duration").get("duration")
         if type(duration) not in (int, float) or not math.isfinite(duration) or duration <= 0:
             raise RuntimeError("YouTube did not report a finite video duration")
         source_end = math.ceil(duration)
@@ -1276,8 +1277,12 @@ class Yota():
 
     def chapters(self, *, sponsorblock=False):
         """Return YouTube chapters as a Mixtape, optionally cutting sponsor segments."""
-        chapters = _youtube_metadata(self.youtube_hash, "chapter").get("chapters")
+        metadata = _youtube_metadata(self.youtube_hash, "chapter")
+        chapters = metadata.get("chapters")
         if not chapters:
+            if sponsorblock:
+                ranges = _sponsor_ranges(self.youtube_hash)
+                return Mixtape(*_without_sponsors(self, ranges, duration=metadata.get("duration")))
             return None
 
         samples = [
