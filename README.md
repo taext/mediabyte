@@ -171,3 +171,15 @@ Use `.mpv(sponsorblock=True)` on a YouTube video, clip, or mixtape to skip spons
 Call `.sponsorblock()` on a `Yota`, `Cue`, or `Sample` to get a `Mixtape` with reported sponsor segments removed from the source interval. A cue starts at its timestamp and runs to the end of the video. A sample uses its start and end times. Sponsor cuts round outward to whole seconds for OMM compatibility and stay within the source interval. If no sponsor segments overlap, the mixtape contains the original item.
 
 Use `video.chapters(sponsorblock=True)` to cut sponsor segments while keeping chapter titles and order. The remaining clips keep their chapter title, and fully covered chapters are omitted.
+
+### Editing OMM in Helix
+
+From the repository root, open a mixtape with the OMM syntax highlighting enabled.
+
+```sh
+.helix/omm mixtapes/mixtape_tutorial.omm
+```
+
+The launcher needs Helix and a C compiler (`cc`). It builds the bundled Tree-sitter parser on first use and after parser updates. Helix recognizes `.omm` files and uses `#` for line comments. The highlighting covers media and `o.<hash>` references, time codes, titles, tags, and the `..` separator.
+
+The project uses the `dark-synthwave` theme.

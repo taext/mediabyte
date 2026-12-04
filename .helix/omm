@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+helix_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+source_dir="$helix_dir/tree-sitter-omm/src"
+runtime_dir="$helix_dir/runtime"
+grammar="$runtime_dir/grammars/omm.so"
+
+if [ "$(uname -s)" = Darwin ]; then
+    library_flag=-dynamiclib
+else
+    library_flag=-shared
+fi
+
+if [ ! -f "$grammar" ] || [ "$source_dir/parser.c" -nt "$grammar" ] ||
+    [ "$source_dir/tree_sitter/parser.h" -nt "$grammar" ]; then
+    mkdir -p "$runtime_dir/grammars"
+    build_dir=$(mktemp -d "$runtime_dir/grammars/build.XXXXXX")
+    trap 'rm -f -- "$build_dir/omm.so"; rmdir -- "$build_dir"' EXIT
+    "${CC:-cc}" "$library_flag" -fPIC -O2 -I "$source_dir" \
+        "$source_dir/parser.c" -o "$build_dir/omm.so"
+    mv -f -- "$build_dir/omm.so" "$grammar"
+    rmdir -- "$build_dir"
+    trap - EXIT
+fi
+
+editor=$(command -v hx)
+if command -v realpath >/dev/null 2>&1; then
+    unwrapped=$(dirname -- "$(realpath "$editor")")/.hx-wrapped
+    # The Nix wrapper sets HELIX_RUNTIME itself.
+    if [ -x "$unwrapped" ]; then
+        editor="$unwrapped"
+    fi
+fi
+
+HELIX_RUNTIME="$runtime_dir" exec "$editor" "$@"
