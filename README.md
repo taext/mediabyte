@@ -165,3 +165,9 @@ Currently the output options are:
                                         Updated Nov 4th 2019
 
 Use `.mpv()` for desktop playback with MPV on your PATH. YouTube playback also requires `yt-dlp`. The method returns the player process.
+
+Use `.mpv(sponsorblock=True)` on a YouTube video, clip, or mixtape to skip sponsor segments reported to SponsorBlock. The flag defaults to `False`. The lookup sends the YouTube video ID to SponsorBlock using `curl`. Playback continues if the lookup fails or finds no segments. YouTube-served ads and browser playback are outside the scope of this feature.
+
+Call `.sponsorblock()` on a `Yota`, `Cue`, or `Sample` to get a `Mixtape` with reported sponsor segments removed from the source interval. A cue starts at its timestamp and runs to the end of the video. A sample uses its start and end times. Sponsor cuts round outward to whole seconds for OMM compatibility and stay within the source interval. If no sponsor segments overlap, the mixtape contains the original item.
+
+Use `video.chapters(sponsorblock=True)` to cut sponsor segments while keeping chapter titles and order. The remaining clips keep their chapter title, and fully covered chapters are omitted.

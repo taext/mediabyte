@@ -2,6 +2,7 @@ import re
 import copy
 import hashlib
 import json
+import math
 import subprocess
 from . import bno, yno, ono
 from . import bit
@@ -13,6 +14,9 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event, Thread
 from time import monotonic
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 
 
@@ -108,6 +112,68 @@ def _srt_search(self, keyword, sample_length=7, min_interval=10, mixtape=True,
         else:
             clips.append(Cue(self.youtube_hash, title=title, time_start=f"{start}s"))
     return Mixtape(*clips)
+
+
+def _sponsor_ranges(video_id):
+    query = urlencode({"videoID": video_id, "category": "sponsor", "actionType": "skip"})
+    try:
+        with urlopen(f"https://sponsor.ajay.app/api/skipSegments?{query}", timeout=5) as response:
+            entries = json.load(response)
+    except HTTPError as error:
+        if error.code == 404:
+            return []
+        raise RuntimeError(f"SponsorBlock lookup failed (HTTP {error.code})") from error
+    except (URLError, TimeoutError, ValueError) as error:
+        raise RuntimeError("SponsorBlock lookup failed") from error
+
+    ranges = []
+    if not isinstance(entries, list):
+        raise RuntimeError("SponsorBlock returned an invalid response")
+    for entry in entries:
+        segment = entry.get("segment") if isinstance(entry, dict) else None
+        if isinstance(segment, list) and len(segment) == 2:
+            start, end = segment
+            if all(type(time) in (float, int) and math.isfinite(time) for time in segment) and 0 <= start < end:
+                ranges.append((start, end))
+    return sorted(ranges)
+
+
+def _sponsorblock(self):
+    """Return a Mixtape of the source interval with sponsor segments removed."""
+    return Mixtape(*_without_sponsors(self, _sponsor_ranges(self.youtube_hash)))
+
+
+def _without_sponsors(source, ranges):
+    source_start = getattr(source, "time_start", 0)
+    source_end = getattr(source, "time_end", None)
+    # Round outward after checking overlap because OMM uses whole seconds.
+    ranges = [
+        (math.floor(start), math.ceil(end))
+        for start, end in ranges
+        if end > source_start and (source_end is None or start < source_end)
+    ]
+    if not ranges:
+        return [source]
+
+    if source_end is None:
+        duration = _youtube_metadata(source.youtube_hash, "duration").get("duration")
+        if type(duration) not in (int, float) or not math.isfinite(duration) or duration <= 0:
+            raise RuntimeError("YouTube did not report a finite video duration")
+        source_end = math.ceil(duration)
+
+    clips = []
+    position = source_start
+    for start, end in ranges:
+        if start >= source_end:
+            break
+        if start > position:
+            clips.append(Sample(source.youtube_hash, position, start, source.title, list(source.tags or ())))
+        position = max(position, end)
+    if position == source_start:
+        return [source]
+    if position < source_end:
+        clips.append(Sample(source.youtube_hash, position, source_end, source.title, list(source.tags or ())))
+    return clips
 
 
 class Mixtape():
@@ -496,7 +562,7 @@ function onYouTubeIframeAPIReady() {
             self._open_player_html(html)
         
 
-    def mpv(self, full_screen=False):
+    def mpv(self, full_screen=False, *, sponsorblock=False):
         """Play a YouTube mixtape in one MPV playlist."""
         if any(not isinstance(item, (Yota, Cue, Sample)) for item in self.content):
             raise ValueError("MPV mixtape playback requires YouTube entries")
@@ -504,6 +570,7 @@ function onYouTubeIframeAPIReady() {
             (player.youtube_entry(item) for item in self.content),
             full_screen=full_screen,
             youtube=True,
+            sponsorblock=sponsorblock,
         )
 
     def mpv_chapter_iter(self):
@@ -554,6 +621,7 @@ class Sample():
     returns yota Sample object."""
 
     srt_search = _srt_search
+    sponsorblock = _sponsorblock
 
     def __init__(self, url, time_start=None, time_end=None, title=None, tags=[], bits=[]):
 
@@ -912,6 +980,7 @@ class Sample():
 class Cue():
 
     srt_search = _srt_search
+    sponsorblock = _sponsorblock
 
     def __init__(self, yt_hash, title=None, time_start=0, tags=[], bits=[]):
 
@@ -1183,31 +1252,35 @@ class Cue():
 
 
 
+def _youtube_metadata(video_id, purpose):
+    command = [
+        "yt-dlp", "--ignore-config", "--no-playlist", "--skip-download",
+        "--socket-timeout", "10", "--dump-json", "--",
+        f"https://www.youtube.com/watch?v={video_id}",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)
+    except FileNotFoundError as error:
+        raise RuntimeError("Install yt-dlp and make sure it is on PATH") from error
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"YouTube {purpose} lookup timed out") from error
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(error.stderr.strip() or f"YouTube {purpose} lookup failed") from error
+    return json.loads(result.stdout)
+
+
 class Yota():
 
     srt_search = _srt_search
+    sponsorblock = _sponsorblock
 
-    def chapters(self):
-        """Return a Mixtape of YouTube chapters, or None if there are no chapters."""
-        command = [
-            "yt-dlp", "--ignore-config", "--no-playlist", "--skip-download",
-            "--socket-timeout", "10", "--dump-json", "--",
-            f"https://www.youtube.com/watch?v={self.youtube_hash}",
-        ]
-        try:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)
-        except FileNotFoundError as error:
-            raise RuntimeError("Install yt-dlp and make sure it is on PATH") from error
-        except subprocess.TimeoutExpired as error:
-            raise RuntimeError("YouTube chapter lookup timed out") from error
-        except subprocess.CalledProcessError as error:
-            raise RuntimeError(error.stderr.strip() or "YouTube chapter lookup failed") from error
-
-        chapters = json.loads(result.stdout).get("chapters")
+    def chapters(self, *, sponsorblock=False):
+        """Return YouTube chapters as a Mixtape, optionally cutting sponsor segments."""
+        chapters = _youtube_metadata(self.youtube_hash, "chapter").get("chapters")
         if not chapters:
             return None
 
-        return Mixtape(*(
+        samples = [
             Sample(
                 self.youtube_hash,
                 chapter["start_time"],
@@ -1215,7 +1288,11 @@ class Yota():
                 chapter.get("title"),
             )
             for chapter in chapters
-        ))
+        ]
+        if sponsorblock:
+            ranges = _sponsor_ranges(self.youtube_hash)
+            return Mixtape(*(clip for sample in samples for clip in _without_sponsors(sample, ranges)))
+        return Mixtape(*samples)
 
     def __init__(self, yt_hash, tags=[], title=None, bits=[]):
 

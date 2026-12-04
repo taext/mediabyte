@@ -8,7 +8,7 @@ import re
 import subprocess
 
 
-def play(entries, full_screen=False, *, youtube=False):
+def play(entries, full_screen=False, *, youtube=False, sponsorblock=False):
     command = ["mpv"]
     if full_screen:
         command.append("--fullscreen")
@@ -50,7 +50,11 @@ def play(entries, full_screen=False, *, youtube=False):
                     media.append(f"--end={end}")
                 media.extend((url, "--}"))
 
-    if use_clip_script:
+    sponsorblock = youtube and sponsorblock
+    if sponsorblock:
+        command.append("--script-opts-append=mediabyte-sponsorblock=yes")
+
+    if use_clip_script or sponsorblock:
         script = Path(__file__).with_name("mpv_clips.lua")
         command.append(f"--script={script}")
 
@@ -111,6 +115,8 @@ def youtube_entry(video):
     return url, getattr(video, "time_start", None), getattr(video, "time_end", None)
 
 
-def play_youtube(video, full_screen=False):
+def play_youtube(video, full_screen=False, *, sponsorblock=False):
     """Play a YouTube video or clip in MPV."""
-    return play([youtube_entry(video)], full_screen=full_screen, youtube=True)
+    return play(
+        [youtube_entry(video)], full_screen=full_screen, youtube=True, sponsorblock=sponsorblock
+    )
